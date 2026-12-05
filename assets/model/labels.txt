@@ -1,0 +1,10 @@
+banana_unripe
+banana_ripe
+banana_overripe
+tomato_unripe
+tomato_ripe
+tomato_overripe
+orange_unripe
+orange_ripe
+orange_overripe
+not_fruit
