@@ -1,3 +1,5 @@
+import '../utils/constants.dart';
+
 // Model hasil prediksi dari classifier.
 
 class PredictionResult {
@@ -16,10 +18,11 @@ class PredictionResult {
     this.allScores,
   });
 
-  /// Apakah prediksi ini valid (di atas ambang dan bukan not_fruit).
+  /// Apakah prediksi ini valid (di atas ambang [kConfidenceThreshold] dan bukan not_fruit).
   bool get isValid =>
-      label != 'not_fruit' && confidence >= 0.6;
+      label != 'not_fruit' && confidence >= kConfidenceThreshold;
 
   @override
-  String toString() => 'PredictionResult($label, ${(confidence * 100).toStringAsFixed(1)}%)';
+  String toString() =>
+      'PredictionResult($label, ${(confidence * 100).toStringAsFixed(1)}%)';
 }

@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
-import '../viewmodels/scan_view_model.dart';
 import '../utils/constants.dart';
 import '../utils/permission_helper.dart';
+import '../viewmodels/scan_view_model.dart';
 import '../widgets/scan_option_card.dart';
+import '../widgets/theme_toggle_button.dart';
+import 'realtime_scan_page.dart';
 import 'result_page.dart';
 
-/// Halaman utama scan: mode foto (ambil foto/galeri).
-/// Mode real-time akan ditambahkan di Tahap 4.
+/// Halaman utama scan: pilihan mode real-time, ambil foto, atau galeri.
 class ScanPage extends StatefulWidget {
   const ScanPage({super.key});
 
@@ -18,18 +20,29 @@ class ScanPage extends StatefulWidget {
 
 class _ScanPageState extends State<ScanPage> {
   final ImagePicker _picker = ImagePicker();
-  bool _isProcessing = false; // Loading overlay saat klasifikasi
+  bool _isProcessing = false;
 
   @override
   void initState() {
     super.initState();
-    // Inisialisasi classifier saat halaman dibuka
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<ScanViewModel>().initClassifier();
     });
   }
 
-  /// Ambil gambar dari kamera, dengan pengecekan izin.
+  /// Buka halaman scan real-time setelah cek izin kamera.
+  Future<void> _openRealtimeScan() async {
+    final hasPermission =
+        await PermissionHelper.requestCameraPermission(context);
+    if (!hasPermission || !mounted) return;
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const RealtimeScanPage()),
+    );
+  }
+
+  /// Ambil gambar dari kamera dengan pengecekan izin.
   Future<void> _captureFromCamera() async {
     final hasPermission =
         await PermissionHelper.requestCameraPermission(context);
@@ -42,7 +55,7 @@ class _ScanPageState extends State<ScanPage> {
     await _pickAndClassify(ImageSource.gallery);
   }
 
-  /// Ambil gambar lalu klasifikasi.
+  /// Ambil gambar lalu jalankan klasifikasi & pengecekan kualitas.
   Future<void> _pickAndClassify(ImageSource source) async {
     final viewModel = context.read<ScanViewModel>();
 
@@ -54,7 +67,7 @@ class _ScanPageState extends State<ScanPage> {
         imageQuality: 85,
       );
 
-      if (image == null) return; // User membatalkan
+      if (image == null) return;
 
       if (!mounted) return;
       setState(() => _isProcessing = true);
@@ -65,69 +78,81 @@ class _ScanPageState extends State<ScanPage> {
       if (!mounted) return;
       setState(() => _isProcessing = false);
 
-      // Tampilkan error jika ada
       if (viewModel.error != null) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(viewModel.error!),
-            backgroundColor: Colors.red,
-          ),
-        );
+        _showErrorSnackBar(viewModel.error!);
         return;
       }
 
       final result = viewModel.result;
-      if (result != null) {
-        if (!mounted) return;
+      if (result != null && mounted) {
         Navigator.push(
           context,
           MaterialPageRoute(
             builder: (_) => ResultPage(
               result: result,
               imagePath: image.path,
+              imageQuality: viewModel.imageQuality,
             ),
           ),
         );
       }
+    } on PlatformException catch (e) {
+      if (!mounted) return;
+      setState(() => _isProcessing = false);
+      final msg = switch (e.code) {
+        'camera_access_denied' => 'Akses kamera ditolak oleh sistem.',
+        'photo_access_denied' => 'Akses galeri foto ditolak oleh sistem.',
+        _ => 'Kamera/galeri tidak tersedia (${e.message ?? e.code}).',
+      };
+      _showErrorSnackBar(msg);
     } catch (e) {
       if (!mounted) return;
       setState(() => _isProcessing = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      _showErrorSnackBar('Gagal memproses gambar: $e');
     }
+  }
+
+  void _showErrorSnackBar(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Theme.of(context).colorScheme.error,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final mockBannerTextColor = isDark ? Colors.amber[300] : Colors.amber[900];
 
     return Consumer<ScanViewModel>(
       builder: (context, vm, _) {
+        final canScan = vm.isClassifierReady && !_isProcessing;
+
         return Scaffold(
           appBar: AppBar(
             title: const Text('Pindai Buah'),
             centerTitle: true,
+            actions: const [ThemeToggleButton()],
           ),
           body: Stack(
             children: [
-              // Konten utama
               SafeArea(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(24.0),
                   child: Column(
                     children: [
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 16),
 
-                      // Ikon & judul
                       Container(
                         padding: const EdgeInsets.all(24),
                         decoration: BoxDecoration(
-                          color: colorScheme.primaryContainer.withValues(alpha: 0.3),
+                          color: colorScheme.primaryContainer
+                              .withValues(alpha: 0.3),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
@@ -146,15 +171,15 @@ class _ScanPageState extends State<ScanPage> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Pindai buah (pisang, tomat, jeruk) untuk\nmenilai tingkat kematangannya.',
+                        'Pindai buah (pisang, tomat, jeruk) untuk\nmenilai tingkat kematangannya secara offline.',
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
                       ),
-                      const SizedBox(height: 40),
+                      const SizedBox(height: 32),
 
-                      // Status classifier
+                      // Status loading model
                       if (vm.isLoading && !_isProcessing)
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -181,46 +206,71 @@ class _ScanPageState extends State<ScanPage> {
                           ),
                         ),
 
+                      // Error gagal memuat model + tombol coba lagi
                       if (vm.error != null && !_isProcessing)
                         Container(
-                          padding: const EdgeInsets.all(12),
+                          padding: const EdgeInsets.all(14),
                           margin: const EdgeInsets.only(bottom: 20),
                           decoration: BoxDecoration(
                             color: colorScheme.errorContainer,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Row(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Icon(Icons.error_outline,
-                                  color: colorScheme.error),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  vm.error!,
-                                  style: TextStyle(color: colorScheme.error),
-                                ),
+                              Row(
+                                children: [
+                                  Icon(Icons.error_outline,
+                                      color: colorScheme.onErrorContainer),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      vm.error!,
+                                      style: TextStyle(
+                                          color: colorScheme.onErrorContainer),
+                                    ),
+                                  ),
+                                ],
                               ),
+                              if (!vm.isClassifierReady) ...[
+                                const SizedBox(height: 8),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton.icon(
+                                    onPressed: vm.initClassifier,
+                                    icon: const Icon(Icons.refresh, size: 18),
+                                    label: const Text('Coba Muat Ulang'),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
 
-                      // Kartu opsi scan
+                      // Opsi 1: Mode Real-Time
+                      ScanOptionCard(
+                        icon: Icons.videocam_rounded,
+                        title: 'Pindai Real-Time',
+                        subtitle: 'Deteksi langsung melalui kamera (~4 FPS)',
+                        onTap: canScan ? _openRealtimeScan : null,
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Opsi 2: Ambil Foto
                       ScanOptionCard(
                         icon: Icons.camera_alt_rounded,
                         title: 'Ambil Foto',
-                        subtitle: 'Gunakan kamera untuk memindai buah',
-                        onTap: vm.isClassifierReady && !_isProcessing
-                            ? _captureFromCamera
-                            : null,
+                        subtitle: 'Ambil satu foto lalu lihat hasil',
+                        onTap: canScan ? _captureFromCamera : null,
                       ),
                       const SizedBox(height: 12),
+
+                      // Opsi 3: Galeri
                       ScanOptionCard(
                         icon: Icons.photo_library_rounded,
                         title: 'Pilih dari Galeri',
                         subtitle: 'Pilih foto buah yang sudah ada',
-                        onTap: vm.isClassifierReady && !_isProcessing
-                            ? _pickFromGallery
-                            : null,
+                        onTap: canScan ? _pickFromGallery : null,
                       ),
 
                       const SizedBox(height: 24),
@@ -230,22 +280,24 @@ class _ScanPageState extends State<ScanPage> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.amber.withValues(alpha: 0.1),
+                            color: Colors.amber.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                                color: Colors.amber.withValues(alpha: 0.3)),
+                                color: Colors.amber.withValues(alpha: 0.35)),
                           ),
-                          child: const Row(
+                          child: Row(
                             children: [
                               Icon(Icons.science_outlined,
-                                  color: Colors.amber, size: 20),
-                              SizedBox(width: 10),
+                                  color: mockBannerTextColor, size: 20),
+                              const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
                                   'Mode Mock aktif — hasil prediksi acak.\n'
                                   'Ganti kUseMockClassifier ke false saat model siap.',
                                   style: TextStyle(
-                                      fontSize: 12, color: Colors.amber),
+                                    fontSize: 12,
+                                    color: mockBannerTextColor,
+                                  ),
                                 ),
                               ),
                             ],
@@ -256,7 +308,6 @@ class _ScanPageState extends State<ScanPage> {
                 ),
               ),
 
-              // Loading overlay saat klasifikasi berjalan
               if (_isProcessing)
                 Container(
                   color: Colors.black54,

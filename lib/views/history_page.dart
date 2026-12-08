@@ -6,6 +6,7 @@ import '../models/prediction_result.dart';
 import '../models/scan_history.dart';
 import '../utils/constants.dart';
 import '../viewmodels/history_view_model.dart';
+import '../widgets/theme_toggle_button.dart';
 import 'result_page.dart';
 
 /// Halaman riwayat pemindaian dengan filter per buah dan per tahap kematangan.
@@ -42,6 +43,7 @@ class _HistoryPageState extends State<HistoryPage> {
                   tooltip: 'Hapus Semua',
                   onPressed: () => _confirmDeleteAll(context, vm),
                 ),
+              const ThemeToggleButton(),
             ],
           ),
           body: Column(
@@ -81,6 +83,12 @@ class _HistoryPageState extends State<HistoryPage> {
                                   const SizedBox(height: 12),
                                   Text(vm.error!,
                                       textAlign: TextAlign.center),
+                                  const SizedBox(height: 12),
+                                  ElevatedButton.icon(
+                                    onPressed: vm.loadHistories,
+                                    icon: const Icon(Icons.refresh),
+                                    label: const Text('Coba Lagi'),
+                                  ),
                                 ],
                               ),
                             ),

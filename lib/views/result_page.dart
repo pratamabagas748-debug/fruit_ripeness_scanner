@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/prediction_result.dart';
 import '../utils/advice.dart';
 import '../utils/constants.dart';
+import '../utils/image_helpers.dart';
 import '../viewmodels/history_view_model.dart';
 import '../widgets/confidence_bar.dart';
 
@@ -12,6 +13,7 @@ import '../widgets/confidence_bar.dart';
 class ResultPage extends StatefulWidget {
   final PredictionResult result;
   final String imagePath;
+  final ImageQualityResult? imageQuality;
   final bool isFromHistory;
   final String? historyId;
   final DateTime? scannedAt;
@@ -20,6 +22,7 @@ class ResultPage extends StatefulWidget {
     super.key,
     required this.result,
     required this.imagePath,
+    this.imageQuality,
     this.isFromHistory = false,
     this.historyId,
     this.scannedAt,
@@ -30,7 +33,7 @@ class ResultPage extends StatefulWidget {
 }
 
 class _ResultPageState extends State<ResultPage> {
-  bool _isSaved = false; // Cegah simpan ganda
+  bool _isSaved = false;
   bool _isSaving = false;
 
   @override
@@ -44,7 +47,9 @@ class _ResultPageState extends State<ResultPage> {
         (widget.result.confidence * 100).toStringAsFixed(1);
     final isOrange = label.startsWith('orange_');
     final isNotDetected = !widget.result.isValid && !widget.isFromHistory;
+    final qualityWarning = widget.imageQuality?.warningMessage;
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
@@ -82,16 +87,26 @@ class _ResultPageState extends State<ResultPage> {
                 ),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
-            // Pesan jika tidak terdeteksi
+            // Peringatan gambar terlalu gelap / buram
+            if (qualityWarning != null) ...[
+              _buildWarningCard(
+                context,
+                icon: Icons.wb_sunny_outlined,
+                color: isDark ? Colors.amber[300]! : Colors.amber[800]!,
+                message: qualityWarning,
+              ),
+              const SizedBox(height: 12),
+            ],
+
+            // Pesan jika tidak terdeteksi atau confidence di bawah ambang
             if (isNotDetected) ...[
               _buildWarningCard(
                 context,
                 icon: Icons.warning_amber_rounded,
-                color: Colors.orange,
-                message:
-                    'Buah tidak terdeteksi, coba atur posisi/cahaya.',
+                color: isDark ? Colors.orange[300]! : Colors.orange[800]!,
+                message: 'Buah tidak terdeteksi, coba atur posisi/cahaya',
               ),
               const SizedBox(height: 16),
               _buildActionButton(
@@ -177,7 +192,6 @@ class _ResultPageState extends State<ResultPage> {
 
                       const Divider(height: 28),
 
-                      // Skor kepercayaan
                       Text(
                         'Skor Kepercayaan',
                         style: Theme.of(context).textTheme.labelLarge,
@@ -232,21 +246,28 @@ class _ResultPageState extends State<ResultPage> {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: Colors.blue.withValues(alpha: 0.08),
+                            color: Colors.blue.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(Icons.info_outline,
-                                  size: 16, color: Colors.blue),
+                              Icon(
+                                Icons.info_outline,
+                                size: 16,
+                                color: isDark
+                                    ? Colors.blue[200]
+                                    : Colors.blue[800],
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   kOrangeDisclaimer,
                                   style: TextStyle(
                                     fontStyle: FontStyle.italic,
-                                    color: Colors.blue[700],
+                                    color: isDark
+                                        ? Colors.blue[200]
+                                        : Colors.blue[800],
                                     fontSize: 12,
                                   ),
                                 ),
@@ -263,7 +284,6 @@ class _ResultPageState extends State<ResultPage> {
               if (!widget.isFromHistory) ...[
                 const SizedBox(height: 24),
 
-                // Tombol aksi
                 Row(
                   children: [
                     Expanded(
@@ -323,9 +343,9 @@ class _ResultPageState extends State<ResultPage> {
     required String message,
   }) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: color.withValues(alpha: 0.4)),
       ),
@@ -334,7 +354,10 @@ class _ResultPageState extends State<ResultPage> {
           Icon(icon, color: color),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(message, style: TextStyle(color: color)),
+            child: Text(
+              message,
+              style: TextStyle(color: color, fontWeight: FontWeight.w500),
+            ),
           ),
         ],
       ),
@@ -366,7 +389,7 @@ class _ResultPageState extends State<ResultPage> {
     return Chip(
       avatar: Icon(icon, size: 14, color: color),
       label: Text(text, style: TextStyle(fontSize: 11, color: color)),
-      backgroundColor: color.withValues(alpha: 0.1),
+      backgroundColor: color.withValues(alpha: 0.12),
       side: BorderSide.none,
       padding: EdgeInsets.zero,
       visualDensity: VisualDensity.compact,

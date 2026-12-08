@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../utils/constants.dart';
 import '../viewmodels/summary_view_model.dart';
+import '../widgets/theme_toggle_button.dart';
 
 /// Halaman ringkasan: grafik jumlah pindai per kelas.
 class SummaryPage extends StatefulWidget {
@@ -37,6 +38,7 @@ class _SummaryPageState extends State<SummaryPage> {
                 tooltip: 'Muat Ulang',
                 onPressed: vm.loadSummary,
               ),
+              const ThemeToggleButton(),
             ],
           ),
           body: vm.isLoading
@@ -52,6 +54,12 @@ class _SummaryPageState extends State<SummaryPage> {
                                 size: 48, color: colorScheme.error),
                             const SizedBox(height: 12),
                             Text(vm.error!, textAlign: TextAlign.center),
+                            const SizedBox(height: 12),
+                            ElevatedButton.icon(
+                              onPressed: vm.loadSummary,
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Coba Lagi'),
+                            ),
                           ],
                         ),
                       ),

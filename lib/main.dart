@@ -54,7 +54,7 @@ class FruitRipenessApp extends StatelessWidget {
   }
 }
 
-/// Navigasi utama dengan BottomNavigationBar.
+/// Navigasi utama dengan NavigationBar 3 tab.
 /// Memuat ulang data riwayat/ringkasan saat tab dipilih.
 class MainNavigation extends StatefulWidget {
   const MainNavigation({super.key});
@@ -84,7 +84,6 @@ class _MainNavigationState extends State<MainNavigation> {
         onDestinationSelected: (index) {
           setState(() => _currentIndex = index);
 
-          // Refresh data saat pindah ke tab Riwayat atau Ringkasan
           if (index == 1) {
             context.read<HistoryViewModel>().loadHistories();
           } else if (index == 2) {
@@ -108,17 +107,6 @@ class _MainNavigationState extends State<MainNavigation> {
             label: 'Ringkasan',
           ),
         ],
-      ),
-      // Tombol toggle tema
-      floatingActionButton: FloatingActionButton.small(
-        heroTag: 'theme_toggle',
-        onPressed: () => context.read<ThemeViewModel>().toggleTheme(),
-        tooltip: 'Ganti Tema',
-        child: Consumer<ThemeViewModel>(
-          builder: (_, themeVm, _) => Icon(
-            themeVm.isDark ? Icons.light_mode : Icons.dark_mode,
-          ),
-        ),
       ),
     );
   }

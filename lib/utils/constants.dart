@@ -2,6 +2,11 @@
 
 // --- Parameter Model TFLite ---
 const int kModelInputSize = 224; // Ukuran input model (224x224)
+// Parameter normalisasi: (pixel - kInputMean) / kInputStd
+// Default [0, 1] -> mean 0.0, std 255.0. Untuk [-1, 1], ubah ke 127.5 & 127.5.
+const double kInputMean = 0.0;
+const double kInputStd = 255.0;
+
 const double kConfidenceThreshold = 0.6; // Ambang skor kepercayaan minimum
 const int kInferenceThrottleMs = 250; // ~4 FPS throttle untuk mode real-time
 

@@ -16,18 +16,25 @@ class MockClassifierService implements ClassifierService {
   @override
   Future<void> initialize() async {
     // Simulasi waktu loading model
-    await Future.delayed(const Duration(milliseconds: 500));
+    await Future.delayed(const Duration(milliseconds: 400));
     _initialized = true;
   }
 
   @override
   Future<PredictionResult> classify(Uint8List imageBytes) async {
     if (!_initialized) throw Exception('MockClassifier belum diinisialisasi');
-
-    // Simulasi waktu inferensi
     await Future.delayed(const Duration(milliseconds: 100));
+    return _generateRandomResult();
+  }
 
-    // Buat skor acak untuk setiap kelas
+  @override
+  Future<PredictionResult> classifyFrame(CameraFrameData frame) async {
+    if (!_initialized) throw Exception('MockClassifier belum diinisialisasi');
+    await Future.delayed(const Duration(milliseconds: 50));
+    return _generateRandomResult();
+  }
+
+  PredictionResult _generateRandomResult() {
     final scores = <String, double>{};
     double total = 0;
     for (final label in kClassLabels) {
@@ -36,12 +43,10 @@ class MockClassifierService implements ClassifierService {
       total += score;
     }
 
-    // Normalisasi menjadi probabilitas (sum = 1.0)
     for (final label in kClassLabels) {
       scores[label] = scores[label]! / total;
     }
 
-    // Cari kelas dengan skor tertinggi
     String bestLabel = kClassLabels.first;
     double bestScore = 0;
     for (final entry in scores.entries) {

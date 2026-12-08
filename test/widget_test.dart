@@ -9,6 +9,7 @@ import 'package:fruit_ripeness_scanner/models/prediction_result.dart';
 import 'package:fruit_ripeness_scanner/models/scan_history.dart';
 import 'package:fruit_ripeness_scanner/viewmodels/history_view_model.dart';
 import 'package:fruit_ripeness_scanner/viewmodels/summary_view_model.dart';
+import 'package:fruit_ripeness_scanner/viewmodels/theme_view_model.dart';
 import 'package:fruit_ripeness_scanner/views/history_page.dart';
 import 'package:fruit_ripeness_scanner/views/result_page.dart';
 import 'package:fruit_ripeness_scanner/views/summary_page.dart';
@@ -236,8 +237,11 @@ void main() {
       );
 
       await tester.pumpWidget(
-        ChangeNotifierProvider.value(
-          value: historyVm,
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: historyVm),
+            ChangeNotifierProvider(create: (_) => ThemeViewModel()),
+          ],
           child: const MaterialApp(home: HistoryPage()),
         ),
       );
@@ -276,8 +280,11 @@ void main() {
       );
 
       await tester.pumpWidget(
-        ChangeNotifierProvider.value(
-          value: summaryVm,
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: summaryVm),
+            ChangeNotifierProvider(create: (_) => ThemeViewModel()),
+          ],
           child: const MaterialApp(home: SummaryPage()),
         ),
       );
